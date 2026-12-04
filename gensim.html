@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Generator Reaction Simulator: 2 × 1500 kW Paralleled</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--tx:#14181f;--mut:#667085;--line:#d9dde4;--acc:#e8590c;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1318;--card:#181e26;--tx:#e8ebf0;--mut:#8b95a5;--line:#2b3441;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1318;--card:#181e26;--tx:#e8ebf0;--mut:#8b95a5;--line:#2b3441;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--tx);font:12px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.app{height:100dvh;display:flex;flex-direction:column;gap:6px;padding:6px;padding-top:calc(6px + env(safe-area-inset-top,0px));padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+header{flex:none;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+h1{font-size:15px;margin:0}.sub{color:var(--mut);font-size:10px}
+.lnk{margin-left:auto;display:inline-block;color:var(--tx);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px 10px;font-size:11px;font-weight:600;text-decoration:none;white-space:nowrap}
+.lnk:hover{border-color:var(--acc);color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:0;min-width:0}
+/* Top section: animation 50 % | right section 50 % */
+.ts{flex:1 1 0;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr);gap:6px}
+#stage{position:relative;min-width:0;min-height:0;border-radius:10px;overflow:hidden;cursor:grab;touch-action:none;background:linear-gradient(var(--card),var(--bg));border:1px solid var(--line)}
+#stage canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+.hint{position:absolute;left:8px;bottom:6px;font-size:10px;color:var(--mut);pointer-events:none}
+#tag{position:absolute;left:6px;top:6px;font-size:10px;font-weight:600;font-variant-numeric:tabular-nums;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:3px 6px;pointer-events:none;line-height:1.45}
+/* Right section: readings 70 % of height, sliders 30 % */
+.rs{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0}
+.rd{flex:7 1 0;display:flex;flex-direction:column}
+.ct{flex:3 1 0;display:flex;flex-direction:column;justify-content:space-around;gap:4px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;flex:none}
+.chips{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:6px}
+.chip{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;border-left:4px solid var(--c);padding:2px 8px;min-width:0;min-height:0;overflow:hidden}
+.chip[aria-pressed=false]{opacity:.45}
+.chip b{font-size:clamp(9px,1.3vh,11px);font-weight:600;color:var(--mut)}
+.chip span{font-size:clamp(14px,2.7vh,24px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+.chip small{font-size:clamp(8px,1.1vh,10px);color:var(--mut)}
+.chip b,.chip span,.chip small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r{display:flex;gap:8px;align-items:center;min-width:0}
+.big{font-size:clamp(16px,3vh,24px);font-weight:700;color:var(--acc);white-space:nowrap;min-width:92px;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;min-width:60px;accent-color:var(--acc);height:20px;margin:0}
+.presets{display:flex;gap:4px;flex-wrap:wrap}
+button,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:2px 8px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+.note{font-size:10px;color:var(--mut)}
+/* Bottom section: trending */
+.bs{flex:0 0 34%;min-height:0;display:flex;flex-direction:column}
+.chartbox{position:relative;flex:1;min-height:0}
+#chart{position:absolute;inset:0;width:100%;height:100%}
+@media (max-width:700px){
+ .ts{grid-template-columns:1fr;grid-template-rows:36% minmax(0,1fr)}
+ .bs{flex-basis:26%}.rs{overflow:auto}.rd{flex:none;min-height:220px}.ct{flex:none;min-height:120px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header><h1>Generator Reaction Simulator: 2 × 1500 kW in Parallel</h1>
+<span class="sub">415 V · 50 Hz · 1500 RPM · governor idle 12 % · 3000 kW system · smoke rises when fuel runs ahead of turbo air</span>
+<a class="lnk" href="https://ridhomfarhan.github.io/aiml-csv-plotter/" target="_blank" rel="noopener noreferrer">AIML CSV Plotter ↗</a></header>
+<section class="ts">
+ <div id="stage"><div id="tag"></div><div class="hint">Drag to orbit · scroll or pinch to zoom</div></div>
+ <div class="rs">
+  <div class="card rd">
+   <div class="row"><b>System readings <span class="note">(tap a tile to show/hide its trend)</span></b><span><button id="all">All</button> <button id="none">None</button></span></div>
+   <div class="chips" id="chips"></div>
+  </div>
+  <div class="card ct">
+   <div class="r"><div class="big"><span id="kwv">0</span> kW</div><input id="kw" type="range" min="0" max="3000" step="25" value="0" aria-label="System load kW"></div>
+   <div class="presets"><button data-p="0">0</button><button data-p="750">750</button><button data-p="1500">1500</button><button data-p="2250">2250</button><button data-p="3000">3000</button></div>
+   <div class="r"><div class="big">PF <span id="pfv">0.80</span></div><input id="pf" type="range" min="0.8" max="1" step="0.01" value="0.8" aria-label="Power factor"><span class="note">lagging</span></div>
+  </div>
+ </div>
+</section>
+<section class="card bs">
+ <div class="row"><b>System trends · last 60 s · auto-scaled</b><span class="note">Y-axis labels: <select id="ax"></select></span></div>
+ <div class="chartbox"><canvas id="chart"></canvas></div>
+</section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+/* ---------- trended parameters (system level) ---------- */
+const PR=[
+ {k:'P',n:'Active power',u:'kW',c:'#f59e0b',d:0,ms:40},
+ {k:'V',n:'Bus voltage',u:'V',c:'#3b82f6',d:1,ms:4},
+ {k:'F',n:'Frequency',u:'Hz',c:'#22c55e',d:2,ms:.1},
+ {k:'G',n:'Governor (avg)',u:'%',c:'#a855f7',d:1,ms:2},
+ {k:'Q',n:'Reactive power',u:'kVAR',c:'#ef4444',d:0,ms:40},
+ {k:'S',n:'Apparent power',u:'kVA',c:'#a16207',d:0,ms:40},
+ {k:'A',n:'AVR output (avg)',u:'VDC',c:'#14b8a6',d:1,ms:1},
+ {k:'R',n:'Engine speed (avg)',u:'RPM',c:'#ec4899',d:0,ms:5}
+];
+const show={};PR.forEach(p=>{show[p.k]=true;p.lo=p.hi=null});
+const chipsEl=document.getElementById('chips');
+PR.forEach(p=>{
+ const b=document.createElement('button');b.className='chip';b.style.setProperty('--c',p.c);b.setAttribute('aria-pressed','true');
+ b.innerHTML='<b>'+p.n+'</b><span>–</span><small>auto scale</small>';
+ b.onclick=()=>{show[p.k]=!show[p.k];b.setAttribute('aria-pressed',show[p.k])};
+ chipsEl.appendChild(b);p.el=b.querySelector('span');p.rg=b.querySelector('small');p.btn=b;
+});
+const setAll=v=>PR.forEach(p=>{show[p.k]=v;p.btn.setAttribute('aria-pressed',v)});
+document.getElementById('all').onclick=()=>setAll(true);
+document.getElementById('none').onclick=()=>setAll(false);
+const ax=document.getElementById('ax');PR.forEach((p,i)=>ax.add(new Option(p.n+' ('+p.u+')',i)));
+
+/* ---------- simulation: two paralleled gensets ---------- */
+const VN=415;
+const mk=k=>({rpm:1500,gi:12,g:12,dg:0,ts:0,sm:0,Vfi:10,Vf:10,Pe:0,Q:0,Qin:0,E:VN,k});
+const U=[mk(.035),mk(.0355)];
+const S={Pset:0,P:0,Ql:0,tn:.75,V:VN,d:0,t:0};
+function step(dt){
+ S.P+=(S.Pset-S.P)*dt/.12;
+ S.Ql+=(S.tn*S.P*(S.V/VN)-S.Ql)*dt/.25;
+ const Ps=4000*Math.sin(S.d)+60*(U[0].rpm-U[1].rpm);      // synchronizing power + damper windings
+ U[0].Pe=S.P/2+Ps;U[1].Pe=S.P/2-Ps;
+ const Pav=(U[0].Pe+U[1].Pe)/2,Vs=VN*Math.min(1,(U[0].rpm+U[1].rpm)/60/48.5);
+ const Qc=8*(U[0].E-U[1].E),Qa=S.Ql/2;
+ U[0].Qin=Qa+Qc;U[1].Qin=Qa-Qc;
+ let sv=0;
+ U.forEach(u=>{
+  const e=(1500-u.rpm)+.03*(Pav-u.Pe);                    // speed error + load-share trim
+  u.gi=clamp(u.gi+.25*e*dt,0,100);
+  const gc=clamp(u.gi+.8*e,0,100),g0=u.g;
+  u.g+=(gc-u.g)*dt/.35;u.dg=(u.g-g0)/dt;
+  u.rpm+=u.k*(Math.max(0,(u.g-12)*20.5)-u.Pe)*dt;         // 12 % opening = idle
+  // turbo lag / low-RPM air shortage: fuel follows governor at once, air spools slowly
+  const fp=Math.max(0,(u.g-12)/73);
+  u.ts+=(fp-u.ts)*dt/(fp>u.ts?1.6:.8);
+  u.sm=clamp((fp/Math.max((u.rpm/1500)*(.12+.88*u.ts),.12)-.95)/.7,0,1);
+  const ev=(Vs-S.V)-.02*(u.Qin-Qa);                       // bus error + cross-current compensation
+  u.Vfi=clamp(u.Vfi+.05*ev*dt,0,60);
+  u.Vf+=(clamp(u.Vfi+.01*ev,0,60)-u.Vf)*dt/.1;
+  u.E=VN*(u.Vf/10)*(u.rpm/1500);
+  sv+=u.E-VN*2.4*Math.hypot(u.Pe,u.Qin)/1875;
+  u.Q=u.Qin-6*(S.V-VN);                                   // capacitive filters: overvoltage drives kVAR negative
+ });
+ S.V=Math.max(0,S.V+(sv/2-S.V)*dt/.25);
+ S.d+=2*Math.PI*(U[0].rpm-U[1].rpm)/30*dt;
+ S.t+=dt;
+}
+function vals(){
+ const n=()=>Math.random()-.5,a=x=>(U[0][x]+U[1][x])/2;
+ const P=S.P+n()*3,Q=U[0].Q+U[1].Q+n()*3;
+ return {P,Q,S:Math.hypot(P,Q),V:S.V+n()*.4,F:(U[0].rpm+U[1].rpm)/60+n()*.01,G:a('g'),A:a('Vf')+n()*.05,R:a('rpm')+n()*.4};
+}
+
+/* ---------- 3D scene ---------- */
+const stage=document.getElementById('stage'),tag=document.getElementById('tag');
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));stage.appendChild(R.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,150);
+scene.add(new THREE.AmbientLight(0xffffff,.75));
+const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(6,12,8);scene.add(dl);
+const mat=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.55,metalness:.3},o||{}));
+function mesh(g,m,x,y,z,p){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);(p||scene).add(o);return o}
+const B=THREE.BoxGeometry,C=THREE.CylinderGeometry;
+const fl=mesh(new THREE.PlaneGeometry(60,60),mat(0x8d949e,{roughness:.9,metalness:0,transparent:true,opacity:.35}),2.3,-.16,0);fl.rotation.x=-Math.PI/2;
+const gr=new THREE.GridHelper(60,60,0x888888,0x888888);gr.position.y=-.15;gr.material.transparent=true;gr.material.opacity=.2;scene.add(gr);
+
+const gs=[];
+function genset(z){
+ const G=new THREE.Group();G.position.z=z;scene.add(G);
+ const m=(g,c,x,y,zz,p)=>mesh(g,c,x,y,zz,p||G),o={G,spin:0,ph:0};
+ m(new B(11,.3,3),mat(0x4a5361),.8,0,0);
+ m(new B(3.8,1.7,1.9),mat(0x2563a8),-2.6,1.15,0);
+ m(new B(3.4,.3,1.5),mat(0x1d4f8a),-2.6,2.1,0);
+ o.stems=[];for(let i=0;i<6;i++)o.stems.push(m(new C(.09,.09,.5,12),mat(0xcbd2dc),-3.8+i*.48,2.45,0));
+ m(new C(.14,.14,1.6,16),mat(0x555d69),-4.3,2.7,.5);m(new C(.2,.14,.35,16),mat(0x333840),-4.3,3.6,.5);
+ m(new B(.4,1.9,1.9),mat(0x6b7280),-5,1.2,0);
+ for(let i=0;i<9;i++)m(new B(.45,.04,1.8),mat(0x1f2937),-5,.4+i*.18,0);
+ o.rf=new THREE.Group();o.rf.position.set(-5.35,1.2,0);G.add(o.rf);
+ for(let i=0;i<4;i++)mesh(new B(.04,1.5,.3),mat(0x111418),0,0,0,o.rf).rotation.x=i*Math.PI/4;
+ m(new C(.4,.4,.5,20),mat(0xb45309),-.9,2.4,.9).rotation.z=Math.PI/2;   // turbocharger
+ o.tb=new THREE.Group();o.tb.position.set(-.55,2.4,.9);G.add(o.tb);
+ for(let i=0;i<5;i++)mesh(new B(.04,.6,.2),mat(0xe5e7eb),0,0,0,o.tb).rotation.x=i*Math.PI/5;
+ o.fw=new THREE.Group();o.fw.position.set(-.3,1.2,0);G.add(o.fw);
+ mesh(new C(.95,.95,.28,40),mat(0x9aa3b0),0,0,0,o.fw).rotation.z=Math.PI/2;
+ for(let i=0;i<3;i++)mesh(new B(.06,1.7,.3),mat(0xe8590c),0,0,0,o.fw).rotation.x=i*Math.PI/3;
+ m(new C(1.1,1.1,2.8,40),mat(0x2f8f6b),1.7,1.2,0).rotation.z=Math.PI/2;
+ m(new B(.9,.6,.9),mat(0x3a4250),1.9,2.4,0);
+ o.ring=m(new THREE.TorusGeometry(1.14,.08,12,48),new THREE.MeshStandardMaterial({color:0x14b8a6,emissive:0x14b8a6,emissiveIntensity:.2}),1.7,1.2,0);o.ring.rotation.y=Math.PI/2;
+ o.fan=new THREE.Group();o.fan.position.set(3.2,1.2,0);G.add(o.fan);
+ for(let i=0;i<6;i++)mesh(new B(.05,.9,.28),mat(0xdde2ea),0,0,0,o.fan).rotation.x=i*Math.PI/3;
+ m(new B(.7,.6,.4),mat(0x7c3aed),-2,1,1.15);
+ o.lev=new THREE.Group();o.lev.position.set(-2,1,1.4);G.add(o.lev);
+ mesh(new B(.12,1.1,.1),mat(0xfacc15),0,.5,0,o.lev);
+ o.puffs=[];for(let i=0;i<22;i++){const p=mesh(new THREE.SphereGeometry(.2,10,8),new THREE.MeshBasicMaterial({color:0x808690,transparent:true,opacity:0}),0,0,0);p.age=i/22;o.puffs.push(p)}
+ return o;
+}
+gs.push(genset(-2.8),genset(2.8));
+const cm=mat(0x111418);
+mesh(new B(.14,.14,6),mat(0xb08d57),5.2,2.4,0);
+mesh(new B(3.3,.1,.1),cm,3.55,2.4,-2.8);mesh(new B(3.3,.1,.1),cm,3.55,2.4,2.8);mesh(new B(3.4,.1,.1),cm,6.9,2.4,0);
+mesh(new B(.9,2.1,2.2),mat(0x6b7280),5.2,1.05,0);
+for(let i=0;i<2;i++)mesh(new THREE.SphereGeometry(.08,10,8),new THREE.MeshBasicMaterial({color:0x22c55e}),4.72,1.6,-.5+i);
+mesh(new B(2,2,4.2),mat(0x3a4250),9.6,1.05,0);
+const bars=[];for(let i=0;i<10;i++)bars.push(mesh(new B(.12,1.3,.1),new THREE.MeshStandardMaterial({color:0x553322,emissive:0xff6a00,emissiveIntensity:0}),8.55,1.05,-1.8+i*.4));
+const dots=[];
+function addDots(n,x0,len,z,src){for(let i=0;i<n;i++){const d=mesh(new THREE.SphereGeometry(.09,8,6),new THREE.MeshBasicMaterial({color:0xfacc15,transparent:true,opacity:.2}),x0,2.4,z+.09);Object.assign(d,{u:i/n,x0,len,src});dots.push(d)}}
+addDots(8,2.4,2.8,-2.8,0);addDots(8,2.4,2.8,2.8,1);addDots(10,5.2,3.4,0,2);
+
+let th=.8,ph=1.1,rad=25;const tgt=new THREE.Vector3(2.3,1.4,0);
+const place=()=>{cam.position.set(tgt.x+rad*Math.sin(ph)*Math.sin(th),tgt.y+rad*Math.cos(ph),tgt.z+rad*Math.sin(ph)*Math.cos(th));cam.lookAt(tgt)};
+const ptrs=new Map();let pd=0;
+stage.addEventListener('pointerdown',e=>{stage.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,e);stage.style.cursor='grabbing'});
+stage.addEventListener('pointerup',e=>{ptrs.delete(e.pointerId);pd=0;stage.style.cursor='grab'});
+stage.addEventListener('pointermove',e=>{
+ if(!ptrs.has(e.pointerId))return;const o=ptrs.get(e.pointerId);
+ if(ptrs.size===1){th-=(e.clientX-o.clientX)*.008;ph=clamp(ph-(e.clientY-o.clientY)*.008,.3,1.5)}
+ ptrs.set(e.pointerId,e);
+ if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pd)rad=clamp(rad*pd/d,8,42);pd=d}
+});
+stage.addEventListener('wheel',e=>{e.preventDefault();rad=clamp(rad*(1+e.deltaY*.001),8,42)},{passive:false});
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(stage);
+
+/* ---------- trend chart: auto Y scale + vertical cursor ---------- */
+const ch=document.getElementById('chart'),cx=ch.getContext('2d'),WIN=60,rows=[];
+const cur=null,hold=null;
+function lb(t){let a=0,b=rows.length;while(a<b){const m=(a+b)>>1;if(rows[m][0]<t)a=m+1;else b=m}return a}
+function autoscale(i0,i1){
+ PR.forEach((p,pi)=>{
+  let mn=1e9,mx=-1e9;
+  for(let i=i0;i<i1;i++){const v=rows[i][pi+1];if(v<mn)mn=v;if(v>mx)mx=v}
+  if(mn>mx)return;
+  const sp=Math.max(mx-mn,p.ms),mid=(mn+mx)/2,tl=mid-sp*.6,th2=mid+sp*.6;
+  if(p.lo==null){p.lo=tl;p.hi=th2;return}
+  p.lo=tl<p.lo?tl:p.lo+(tl-p.lo)*.08;p.hi=th2>p.hi?th2:p.hi+(th2-p.hi)*.08;
+ });
+}
+const axv=i=>{const p=PR[ax.value|0];if(p.lo==null)return'';return(p.lo+(p.hi-p.lo)*(4-i)/4).toFixed(p.hi-p.lo<10?1:0)};
+function draw(){
+ const tEnd=hold==null?S.t:hold,t0=tEnd-WIN,i0=lb(t0),i1=Math.min(rows.length,lb(tEnd)+1);
+ autoscale(i0,i1);
+ const dpr=devicePixelRatio||1,w=ch.clientWidth,h=ch.clientHeight;
+ if(ch.width!==Math.round(w*dpr)||ch.height!==Math.round(h*dpr)){ch.width=Math.round(w*dpr);ch.height=Math.round(h*dpr)}
+ cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,w,h);
+ const cs=getComputedStyle(document.documentElement),line=cs.getPropertyValue('--line'),mut=cs.getPropertyValue('--mut'),tx=cs.getPropertyValue('--tx');
+ const L=48,Rr=8,T=8,Bt=20,pw=w-L-Rr,ph2=h-T-Bt;
+ cx.font='10px system-ui,sans-serif';cx.lineWidth=1;
+ for(let i=0;i<=4;i++){const y=T+ph2*i/4;cx.strokeStyle=line;cx.beginPath();cx.moveTo(L,y);cx.lineTo(w-Rr,y);cx.stroke();
+  cx.fillStyle=PR[ax.value|0].c;cx.textAlign='right';cx.fillText(axv(i),L-4,y+3)}
+ cx.textAlign='center';
+ for(let s=0;s<=60;s+=10){cx.fillStyle=mut;cx.fillText(s?'-'+s+'s':(hold==null?'now':'hold'),L+pw*(1-s/WIN),h-5)}
+ const yOf=(p,v)=>T+ph2*(1-clamp((v-p.lo)/(p.hi-p.lo),-.05,1.05));
+ cx.save();cx.beginPath();cx.rect(L,T,pw,ph2);cx.clip();cx.lineWidth=1.8;cx.lineJoin='round';
+ PR.forEach((p,pi)=>{
+  if(!show[p.k]||p.lo==null)return;cx.strokeStyle=p.c;cx.beginPath();
+  for(let i=i0;i<i1;i++){const r=rows[i],x=L+pw*(r[0]-t0)/WIN,y=yOf(p,r[pi+1]);i===i0?cx.moveTo(x,y):cx.lineTo(x,y)}
+  cx.stroke()});
+ cx.restore();
+}
+
+/* ---------- controls ---------- */
+const kw=document.getElementById('kw'),kwv=document.getElementById('kwv'),pf=document.getElementById('pf');
+const setKW=v=>{S.Pset=+v;kw.value=v;kwv.textContent=v};
+kw.oninput=()=>setKW(kw.value);
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>setKW(b.dataset.p));
+pf.oninput=()=>{S.tn=Math.tan(Math.acos(+pf.value));document.getElementById('pfv').textContent=(+pf.value).toFixed(2)};
+
+/* ---------- main loop ---------- */
+let last=performance.now(),acc=0,fr=0;
+function loop(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;acc+=dt;
+ while(acc>=.01){step(.01);acc-=.01}
+ const v=vals(),row=[S.t];PR.forEach(p=>row.push(v[p.k]));rows.push(row);
+ if(rows.length>200&&rows[0][0]<S.t-150)rows.splice(0,lb(S.t-150));
+ if(fr++%3===0){
+  PR.forEach(p=>{p.el.textContent=v[p.k].toFixed(p.d)+' '+p.u;if(p.lo!=null){const f=x=>x.toFixed(p.hi-p.lo<10?1:0);p.rg.textContent='scale '+f(p.lo)+' to '+f(p.hi)}});
+  tag.innerHTML=U.map((u,i)=>'G'+(i+1)+' '+u.Pe.toFixed(0)+' kW · '+u.Q.toFixed(0)+' kVAR · smoke '+(u.sm*100).toFixed(0)+' %').join('<br>');
+ }
+ gs.forEach((o,i)=>{
+  const u=U[i],w=8*(1+(u.rpm-1500)/150),lp=clamp(u.Pe/1500,0,1.3);
+  o.spin+=w*dt;o.ph+=w*dt*.6;
+  o.fw.rotation.x=o.spin;o.fan.rotation.x=o.spin;o.rf.rotation.x+=w*dt*.9;o.tb.rotation.x+=dt*(3+32*u.ts);
+  o.stems.forEach((s,k)=>s.position.y=2.45+.14*Math.sin(o.ph*2+k*Math.PI/3));
+  o.lev.rotation.z=-u.g/100*1.2;
+  o.ring.material.emissiveIntensity=.15+u.Vf/40*2.2;
+  o.G.position.y=(Math.random()-.5)*.014*(.4+lp);
+  const z=o.G.position.z;
+  o.puffs.forEach(p=>{p.age+=dt*.35;if(p.age>1){p.age-=1;p.material.color.setScalar(.6-.58*u.sm)}   // fuel-rich → black
+   p.position.set(-4.3-p.age*1.2,3.8+p.age*2.6,z+.5+p.age*.3);p.scale.setScalar(.6+p.age*(2.6+1.2*u.sm));
+   p.material.opacity=(1-p.age)*(.05+.3*lp+.5*u.sm)});
+ });
+ const sl=S.P/3000;bars.forEach(b=>b.material.emissiveIntensity=sl*1.6);
+ dots.forEach(d=>{const s=clamp(d.src<2?U[d.src].Pe/1500:S.P/3000,0,1.2);
+  d.u=(d.u+dt*(.25+1.2*s))%1;d.position.x=d.x0+d.u*d.len;d.material.opacity=.15+.85*clamp(s,0,1)});
+ place();R.render(scene,cam);draw();
+ requestAnimationFrame(loop);
+}
+resize();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
