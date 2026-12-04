@@ -56,7 +56,7 @@ button:hover{border-color:var(--acc)}
 <div class="app">
 <header><h1>Generator Reaction Simulator: 2 × 1500 kW in Parallel</h1>
 <span class="sub">415 V · 50 Hz · 1500 RPM · governor idle 12 % · 3000 kW system · smoke rises when fuel runs ahead of turbo air</span>
-<a class="lnk" href="https://ridhomfarhan.github.io/aiml-csv-plotter/" target="_blank" rel="noopener noreferrer">AIML CSV Plotter ↗</a></header>
+<a class="lnk" id="plot" href="https://ridhomfarhan.github.io/aiml-csv-plotter/" target="_blank" rel="noopener noreferrer">AIML CSV Plotter ↗</a></header>
 <section class="ts">
  <div id="stage"><div id="tag"></div><div class="hint">Drag to orbit · scroll or pinch to zoom</div></div>
  <div class="rs">
@@ -289,6 +289,11 @@ function loop(now){
  place();R.render(scene,cam);draw();
  requestAnimationFrame(loop);
 }
+document.getElementById('plot').addEventListener('click',e=>{
+ e.preventDefault();const a=e.currentTarget,u=a.href,w=window.open(u,'_blank');
+ if(w){w.opener=null}
+ else{try{navigator.clipboard.writeText(u)}catch(_){}const t=a.textContent;a.textContent='New tab blocked: link copied';setTimeout(()=>a.textContent=t,3500)}
+});
 resize();requestAnimationFrame(loop);
 </script>
 </body>
